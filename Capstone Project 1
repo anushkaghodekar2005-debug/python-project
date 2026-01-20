@@ -1,0 +1,211 @@
+import os
+from task_manager_app.task import Task
+from task_manager_app.file_handler import load_tasks, save_tasks
+from task_manager_app.input_validator import (
+    get_menu_choice,
+    get_valid_string,
+    get_valid_priority,
+    get_valid_index,
+    get_confirmation
+)
+
+DATA_PATH = os.path.join("data", "tasks.json")
+
+
+def show_menu():
+    print("\n===== Task Manager Application =====")
+    print("1. Add Task")
+    print("2. View Tasks")
+    print("3. Update Task")
+    print("4. Delete Task")
+    print("5. Exit")
+
+
+def add_task():
+    print("\n--- Add New Task ---")
+    name = get_valid_string("Enter task name: ")
+    description = get_valid_string("Enter description: ")
+    priority = get_valid_priority("Enter priority (High/Medium/Low): ")
+
+    task = Task(name, description, priority)
+    tasks = load_tasks(DATA_PATH)
+    tasks.append(task)
+    save_tasks(DATA_PATH, tasks)
+    print(f"Task '{name}' added successfully!")
+
+
+def view_tasks():
+    print("\n--- Your Current Tasks ---")
+    tasks = load_tasks(DATA_PATH)
+    if not tasks:
+        print("No tasks found.")
+        return
+
+    for idx, task in enumerate(tasks, start=1):
+        print(f"{idx}. {task}")
+
+
+def update_task():
+    print("\n--- Update Task ---")
+    tasks = load_tasks(DATA_PATH)
+    if not tasks:
+        print("No tasks to update.")
+        return
+
+    for idx, task in enumerate(tasks, start=1):
+        print(f"{idx}. {task}")
+
+    index = get_valid_index("Enter task number to update: ", len(tasks))
+    task = tasks[index]
+
+    print("Leave field blank to keep existing value")
+    new_name = input("New name: ").strip()
+    new_desc = input("New description: ").strip()
+    new_pri = input("New priority (High/Medium/Low): ").strip()
+
+    if new_name:
+        task.name = new_name
+    if new_desc:
+        task.description = new_desc
+    if new_pri:
+        task.priority = get_valid_priority("Re-enter valid priority: ", new_pri)
+
+    save_tasks(DATA_PATH, tasks)
+    print(f"Task '{task.name}' updated successfully!")
+
+
+def delete_task():
+    print("\n--- Delete Task ---")
+    tasks = load_tasks(DATA_PATH)
+    if not tasks:
+        print("No tasks to delete.")
+        return
+
+    for idx, task in enumerate(tasks, start=1):
+        print(f"{idx}. {task}")
+
+    index = get_valid_index("Enter task number to delete: ", len(tasks))
+    task = tasks[index]
+
+    if get_confirmation(f"Are you sure you want to delete '{task.name}'? (y/n): "):
+        tasks.pop(index)
+        save_tasks(DATA_PATH, tasks)
+        print("Task deleted successfully!")
+    else:
+        print("Deletion cancelled.")
+
+
+def main():
+    while True:
+        show_menu()
+        choice = get_menu_choice("Enter your choice: ")
+
+        if choice == 1:
+            add_task()
+        elif choice == 2:
+            view_tasks()
+        elif choice == 3:
+            update_task()
+        elif choice == 4:
+            delete_task()
+        elif choice == 5:
+            print("Exiting Task Manager. Goodbye!")
+            break
+
+
+if __name__ == "__main__":
+    main()
+
+
+class Task:
+    def __init__(self, name, description, priority):
+        self.name = name
+        self.description = description
+        self.priority = priority
+
+    def to_dict(self):
+        return {
+            "name": self.name,
+            "description": self.description,
+            "priority": self.priority
+        }
+
+    @staticmethod
+    def from_dict(data):
+        return Task(data["name"], data["description"], data["priority"])
+
+    def __str__(self):
+        return f"{self.name} | {self.description} | Priority: {self.priority}"
+
+
+import json
+import os
+from task_manager_app.task import Task
+
+
+def load_tasks(path):
+    if not os.path.exists(path):
+        return []
+    try:
+        with open(path, "r") as f:
+            data = json.load(f)
+            return [Task.from_dict(item) for item in data]
+    except (json.JSONDecodeError, IOError):
+        return []
+
+
+def save_tasks(path, tasks):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        json.dump([task.to_dict() for task in tasks], f, indent=4)
+
+
+
+import re
+
+
+VALID_PRIORITIES = {"HIGH", "MEDIUM", "LOW"}
+
+
+def get_menu_choice(prompt):
+    while True:
+        try:
+            choice = int(input(prompt))
+            if 1 <= choice <= 5:
+                return choice
+            print("Invalid choice. Try again.")
+        except ValueError:
+            print("Please enter a number.")
+
+
+def get_valid_string(prompt):
+    while True:
+        value = input(prompt).strip()
+        if value:
+            return value
+        print("Input cannot be empty.")
+
+
+def get_valid_priority(prompt, preset=None):
+    while True:
+        value = preset if preset is not None else input(prompt)
+        preset = None
+        value = value.strip().upper()
+        if value in VALID_PRIORITIES:
+            return value.capitalize()
+        print("Invalid priority. Enter High, Medium, or Low.")
+
+
+def get_valid_index(prompt, max_len):
+    while True:
+        try:
+            index = int(input(prompt)) - 1
+            if 0 <= index < max_len:
+                return index
+            print("Invalid task number.")
+        except ValueError:
+            print("Please enter a valid number.")
+
+
+def get_confirmation(prompt):
+    return input(prompt).strip().lower() == "y"
